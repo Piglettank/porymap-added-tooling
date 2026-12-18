@@ -93,9 +93,16 @@ public:
     NoScrollComboBox *combo_trainer_type;
     NoScrollComboBox *combo_radius_treeid;
     QCheckBox *check_in_connection;
+    QCheckBox *check_trainer;
+    QLabel *label_trainer_id;
+    QPushButton *button_trainer_editor;
+    QFormLayout *layout_trainer;
+
+    void updateTrainerUi();
 
 private:
     ObjectEvent *object;
+    QString noTrainerType() const;
 };
 
 

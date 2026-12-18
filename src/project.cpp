@@ -1,4 +1,5 @@
 #include "project.h"
+#include "trainerdata.h"
 #include "config.h"
 #include "history.h"
 #include "log.h"
@@ -44,6 +45,25 @@ Project::~Project()
     clearEventGraphics();
     clearHealLocations();
     QPixmapCache::clear();
+    delete this->trainerDatabase;
+}
+
+TrainerDatabase *Project::getTrainerDatabase() {
+    if (this->trainerDatabase || this->trainerDatabaseFailed)
+        return this->trainerDatabase;
+    auto database = new TrainerDatabase(this);
+    QString error;
+    if (!database->load(&error)) {
+        logWarn(QString("Trainer editor unavailable: %1").arg(error));
+        delete database;
+        this->trainerDatabaseFailed = true;
+        return nullptr;
+    }
+    logInfo(QString("Trainer editor loaded %1 trainers, %2 species, %3 moves, %4 abilities, %5 trainer pics, %6 classes, %7 slide types.")
+            .arg(database->trainers.size()).arg(database->species.size()).arg(database->moves.size()).arg(database->abilities.size())
+            .arg(database->pics.size()).arg(database->classes.size()).arg(database->slideTypes.size()));
+    this->trainerDatabase = database;
+    return database;
 }
 
 void Project::setRoot(const QString &dir) {
@@ -1446,6 +1466,9 @@ bool Project::saveMap(Map *map, bool skipLayout) {
     addNewMapsec(map->header()->location());
     map->setClean();
 
+    // If item balls were deleted, their Porymap-created flags may now be unused.
+    releaseUnusedItemFlags();
+
     if (!skipLayout && !saveLayout(map->layout()))
         return false;
     return true;
@@ -1719,6 +1742,11 @@ bool Project::saveTextFile(const QString &path, const QString &text) {
     }
     file.write(text.toUtf8());
     return true;
+}
+
+bool Project::saveProjectFile(const QString &path, const QString &text) {
+    ignoreWatchedFileTemporarily(path);
+    return saveTextFile(path, text);
 }
 
 bool Project::appendTextFile(const QString &path, const QString &text) {
@@ -2778,6 +2806,7 @@ bool Project::readFlagNames() {
     watchFile(filename);
     QString error;
     this->flagNames = parser.readCDefineNames(filename, {projectConfig.getIdentifier(ProjectIdentifier::regex_flags)}, &error);
+    this->referencedUnusedFlagsCached = false;
     if (!error.isEmpty())
         logWarn(QString("Failed to read flag constants from '%1': %2").arg(filename).arg(error));
     return true;

@@ -31,6 +31,7 @@
 #include "updatepromoter.h"
 #include "aboutporymap.h"
 #include "mapheaderform.h"
+#include "trainereditor.h"
 #include "newlayoutdialog.h"
 #include "message.h"
 #include "resizelayoutpopup.h"
@@ -181,6 +182,7 @@ public:
 #endif // QT_QML_LIB
 
 public slots:
+    void openTrainerEditor(ObjectEvent *object = nullptr);
     void on_mainTabBar_tabBarClicked(int index);
     void on_mapViewTab_tabBarClicked(int index);
     void onWarpBehaviorWarningClicked();
@@ -318,6 +320,7 @@ private:
     QLabel *label_MapRulerStatus = nullptr;
     QPointer<TilesetEditor> tilesetEditor = nullptr;
     QPointer<RegionMapEditor> regionMapEditor = nullptr;
+    QPointer<TrainerEditor> trainerEditor = nullptr;
     QPointer<ShortcutsEditor> shortcutsEditor = nullptr;
     QPointer<MapImageExporter> mapImageExporter = nullptr;
     QPointer<PreferenceEditor> preferenceEditor = nullptr;

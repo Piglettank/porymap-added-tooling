@@ -1,4 +1,5 @@
 #include "eventframes.h"
+#include "trainerdata.h"
 #include "customattributesframe.h"
 #include "editcommands.h"
 #include "eventpixmapitem.h"
@@ -318,22 +319,41 @@ void ObjectFrame::setup() {
     l_form_flag->addRow("Event Flag", this->combo_flag);
     this->layout_contents->addLayout(l_form_flag);
 
-    // trainer type
-    QFormLayout *l_form_trainer = new QFormLayout();
+    // trainer
+    this->layout_trainer = new QFormLayout();
+    // The checkbox carries its own "Trainer" text and spans the row, so it lines up with the labels on the left.
+    this->check_trainer = new QCheckBox("Trainer", this);
+    this->check_trainer->setToolTip(Util::toHtmlParagraph("Whether this object is a trainer who battles the player. "
+                                                          "Unchecked objects use TRAINER_TYPE_NONE."));
+    this->layout_trainer->addRow(this->check_trainer);
+
     this->combo_trainer_type = new NoScrollComboBox(this);
-    static const QString combo_trainer_type_toolTip = Util::toHtmlParagraph("The trainer type of this object event. If it is not a trainer, use NONE. "
+    static const QString combo_trainer_type_toolTip = Util::toHtmlParagraph("How the trainer spots the player. "
                                                                             "SEE ALL DIRECTIONS should only be used with a sight radius of 1.");
     this->combo_trainer_type->setToolTip(combo_trainer_type_toolTip);
-    l_form_trainer->addRow("Trainer Type", this->combo_trainer_type);
-    this->layout_contents->addLayout(l_form_trainer);
+    this->layout_trainer->addRow("Trainer Type", this->combo_trainer_type);
 
-    // sight radius / berry tree id
-    QFormLayout *l_form_radius_treeid = new QFormLayout();
+    // sight radius / berry tree id / item
     this->combo_radius_treeid = new NoScrollComboBox(this);
-    static const QString combo_radius_treeid_toolTip = Util::toHtmlParagraph("The maximum sight range of a trainer, OR the unique id of the berry tree.");
-    this->combo_radius_treeid->setToolTip(combo_radius_treeid_toolTip);
-    l_form_radius_treeid->addRow("Sight Radius / Berry Tree ID", this->combo_radius_treeid);
-    this->layout_contents->addLayout(l_form_radius_treeid);
+    this->layout_trainer->addRow("Sight Radius", this->combo_radius_treeid);
+
+    this->label_trainer_id = new QLabel(this);
+    this->label_trainer_id->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    this->label_trainer_id->setToolTip(Util::toHtmlParagraph("The trainer this object's script battles."));
+    this->layout_trainer->addRow("Battles", this->label_trainer_id);
+
+    this->button_trainer_editor = new QPushButton("Open Trainer Editor...", this);
+    this->button_trainer_editor->setToolTip(Util::toHtmlParagraph("Edit this trainer's appearance, team, lines and more."));
+    this->layout_trainer->addRow(this->button_trainer_editor);
+
+    // Keep the label column as wide as its longest possible label, so the fields don't shift when the rows
+    // or the "Sight Radius" / "Berry Tree ID / Item" label change.
+    for (QWidget *field : {static_cast<QWidget *>(this->combo_trainer_type), static_cast<QWidget *>(this->combo_radius_treeid),
+                           static_cast<QWidget *>(this->label_trainer_id)}) {
+        if (auto label = this->layout_trainer->labelForField(field))
+            label->setMinimumWidth(label->fontMetrics().horizontalAdvance(QStringLiteral("Berry Tree ID / Item")));
+    }
+    this->layout_contents->addLayout(this->layout_trainer);
 
     // custom attributes
     EventFrame::initCustomAttributesTable();
@@ -386,6 +406,7 @@ void ObjectFrame::connectSignals(MainWindow *window) {
     connect(this->combo_script, &QComboBox::currentTextChanged, [this](const QString &text) {
         this->object->setScript(text);
         this->object->modify();
+        updateTrainerUi();
     });
 
     this->button_script->disconnect();
@@ -401,11 +422,34 @@ void ObjectFrame::connectSignals(MainWindow *window) {
         this->object->modify();
     });
 
-    // trainer type
+    // trainer
+    this->check_trainer->disconnect();
+    connect(this->check_trainer, &QCheckBox::toggled, [this](bool checked) {
+        QString type;
+        if (checked) {
+            type = QStringLiteral("TRAINER_TYPE_NORMAL");
+            if (this->project && !this->project->trainerTypes.contains(type))
+                type = this->project->trainerTypes.value(1, type);
+        } else {
+            type = noTrainerType();
+        }
+        this->object->setTrainerType(type);
+        this->object->modify();
+        const QSignalBlocker b(this->combo_trainer_type);
+        this->combo_trainer_type->setTextItem(type);
+        updateTrainerUi();
+    });
+
     this->combo_trainer_type->disconnect();
     connect(this->combo_trainer_type, &QComboBox::currentTextChanged, [this](const QString &text) {
         this->object->setTrainerType(text);
         this->object->modify();
+        updateTrainerUi();
+    });
+
+    this->button_trainer_editor->disconnect();
+    connect(this->button_trainer_editor, &QPushButton::clicked, [this, window] {
+        window->openTrainerEditor(this->object);
     });
 
     // sight berry
@@ -448,6 +492,47 @@ void ObjectFrame::initialize() {
 
     // sight berry
     this->combo_radius_treeid->setTextItem(this->object->getSightRadiusBerryTreeID());
+
+    updateTrainerUi();
+}
+
+QString ObjectFrame::noTrainerType() const {
+    static const QString none = QStringLiteral("TRAINER_TYPE_NONE");
+    if (!this->project || this->project->trainerTypes.contains(none))
+        return none;
+    return this->project->trainerTypes.value(0, "0");
+}
+
+static void setFormRowVisible(QFormLayout *layout, QWidget *field, bool visible) {
+    field->setVisible(visible);
+    if (QWidget *label = layout->labelForField(field))
+        label->setVisible(visible);
+}
+
+void ObjectFrame::updateTrainerUi() {
+    const QString type = this->object->getTrainerType();
+    const bool isTrainer = !type.isEmpty() && type != noTrainerType() && type != "0";
+    {
+        const QSignalBlocker b(this->check_trainer);
+        this->check_trainer->setChecked(isTrainer);
+    }
+    setFormRowVisible(this->layout_trainer, this->combo_trainer_type, isTrainer);
+    setFormRowVisible(this->layout_trainer, this->label_trainer_id, isTrainer);
+    this->button_trainer_editor->setVisible(isTrainer);
+
+    if (auto label = qobject_cast<QLabel *>(this->layout_trainer->labelForField(this->combo_radius_treeid))) {
+        label->setText(isTrainer ? "Sight Radius" : "Berry Tree ID / Item");
+    }
+    this->combo_radius_treeid->setToolTip(Util::toHtmlParagraph(isTrainer
+        ? "How many tiles away this trainer can spot the player."
+        : "The unique id of a berry tree, or the item inside an item ball. Unused by other objects."));
+
+    if (isTrainer) {
+        QString trainerId;
+        auto database = this->project ? this->project->getTrainerDatabase() : nullptr;
+        if (database) trainerId = database->findScript(this->object->getScript()).trainerId;
+        this->label_trainer_id->setText(trainerId.isEmpty() ? QStringLiteral("<i>none yet</i>") : trainerId);
+    }
 }
 
 void ObjectFrame::populate(Project *project) {
@@ -459,7 +544,11 @@ void ObjectFrame::populate(Project *project) {
     populateDropdown(this->combo_sprite, project->gfxDefines.keys());
     populateDropdown(this->combo_movement, project->movementTypes);
     populateDropdown(this->combo_flag, project->flagNames);
-    populateDropdown(this->combo_trainer_type, project->trainerTypes);
+    // Item ball presets can add or free flags at any time.
+    connect(project, &Project::itemFlagsChanged, this, &EventFrame::invalidateValues, Qt::UniqueConnection);
+    QStringList trainerTypes = project->trainerTypes;
+    trainerTypes.removeAll(noTrainerType());
+    populateDropdown(this->combo_trainer_type, trainerTypes);
     populateScriptDropdown(this->combo_script, project);
 }
 
@@ -1012,6 +1101,8 @@ void HiddenItemFrame::populate(Project *project) {
 
     populateDropdown(this->combo_item, project->itemNames);
     populateDropdown(this->combo_flag, project->flagNames);
+    // Item ball presets can add or free flags at any time.
+    connect(project, &Project::itemFlagsChanged, this, &EventFrame::invalidateValues, Qt::UniqueConnection);
 }
 
 

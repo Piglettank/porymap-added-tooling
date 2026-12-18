@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "itemballdialog.h"
 #include "ui_mainwindow.h"
 #include "project.h"
 #include "log.h"
@@ -340,6 +341,12 @@ void MainWindow::initCustomUI() {
     this->mapHeaderForm = new MapHeaderForm();
     ui->layout_HeaderData->addWidget(this->mapHeaderForm);
 
+    // Trainer editor (pokeemerald-expansion)
+    auto trainerEditorAction = new QAction(QStringLiteral("Trainer Editor..."), this);
+    trainerEditorAction->setObjectName("actionTrainer_Editor");
+    connect(trainerEditorAction, &QAction::triggered, [this] { openTrainerEditor(); });
+    ui->menuTools->insertAction(ui->actionRegion_Map_Editor, trainerEditorAction);
+
     // Center zooming on the mouse
     ui->graphicsView_Map->setTransformationAnchor(QGraphicsView::ViewportAnchor::AnchorUnderMouse);
     ui->graphicsView_Map->setResizeAnchor(QGraphicsView::ViewportAnchor::AnchorUnderMouse);
@@ -442,6 +449,24 @@ void MainWindow::initEditor() {
     connect(this->editor, &Editor::mapRulerStatusChanged, this, &MainWindow::onMapRulerStatusChanged);
     connect(this->editor, &Editor::editActionSet, this, &MainWindow::setEditActionUi);
     connect(ui->newEventToolButton, &NewEventToolButton::newEventAdded, this->editor, &Editor::addNewEvent);
+    connect(ui->newEventToolButton, &NewEventToolButton::newItemBallRequested, [this] {
+        const QString reason = ItemBallDialog::unavailableReason(this->editor);
+        if (!reason.isEmpty()) {
+            WarningMessage::show(QStringLiteral("Can't add an item ball."), reason, this);
+            return;
+        }
+        auto dialog = new ItemBallDialog(this->editor, ItemBallDialog::Kind::ItemBall, this);
+        dialog->open();
+    });
+    connect(ui->newEventToolButton, &NewEventToolButton::newHiddenItemRequested, [this] {
+        // Without a usable flags file, fall back to Porymap's plain hidden item.
+        if (!ItemBallDialog::unavailableReason(this->editor, ItemBallDialog::Kind::HiddenItem).isEmpty()) {
+            this->editor->addNewEvent(Event::Type::HiddenItem);
+            return;
+        }
+        auto dialog = new ItemBallDialog(this->editor, ItemBallDialog::Kind::HiddenItem, this);
+        dialog->open();
+    });
     connect(ui->toolButton_deleteEvent, &QAbstractButton::clicked, this->editor, &Editor::deleteSelectedEvents);
     connect(ui->graphicsView_Connections, &ConnectionsView::pressedDelete, this->editor, &Editor::removeSelectedConnection);
 
@@ -3196,6 +3221,22 @@ void MainWindow::on_actionRegion_Map_Editor_triggered() {
     }
 
     Util::show(this->regionMapEditor);
+}
+
+void MainWindow::openTrainerEditor(ObjectEvent *object) {
+    if (!this->editor || !this->editor->project)
+        return;
+    if (!this->editor->project->getTrainerDatabase()) {
+        WarningMessage::show(QStringLiteral("The trainer editor isn't available for this project."),
+                             QStringLiteral("It needs a pokeemerald-expansion project with src/data/trainers.party."), this);
+        return;
+    }
+    // One trainer editor at a time; closing it asks to save unsaved changes.
+    if (this->trainerEditor && !this->trainerEditor->close())
+        return;
+    this->trainerEditor = new TrainerEditor(this->editor->project, this->editor, this);
+    if (object) this->trainerEditor->openForObject(this->editor->map, object);
+    Util::show(this->trainerEditor);
 }
 
 void MainWindow::on_pushButton_CreatePrefab_clicked() {

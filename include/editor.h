@@ -112,6 +112,8 @@ public:
     bool canAddEvents(const QList<Event*> &events);
     void selectMapEvent(Event *event, bool toggle = false);
     Event *addNewEvent(Event::Type type);
+    Event *addItemBall(const QString &item, int quantity, const QString &flag);
+    Event *addHiddenItem(const QString &item, int quantity, bool underfoot, const QString &flag);
     void updateEvents();
     void duplicateSelectedEvents();
     void redrawAllEvents();

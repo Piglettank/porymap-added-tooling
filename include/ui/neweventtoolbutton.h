@@ -16,11 +16,14 @@ public:
 
 signals:
     void newEventAdded(Event::Type);
+    void newItemBallRequested();
+    void newHiddenItemRequested();
 
 private:
     QMap<Event::Type,QAction*> typeToAction;
     Event::Type selectedEventType;
     QMenu* menu;
+    QAction* itemBallAction = nullptr;
 
     void addEventType(Event::Type type);
 };

@@ -14,6 +14,7 @@
 #include "validator.h"
 #include "message.h"
 #include "eventframes.h"
+#include "itemball.h"
 #include <QCheckBox>
 #include <QPainter>
 #include <QMouseEvent>
@@ -2236,6 +2237,80 @@ Event *Editor::addNewEvent(Event::Type type) {
     return event;
 }
 
+// Creates an item ball object event (pokeemerald-expansion style: the item is stored in the sight radius / berry tree
+// field, the quantity in movement_range_x, and all item balls share Common_EventScript_FindItem).
+Event *Editor::addItemBall(const QString &item, int quantity, const QString &flag) {
+    if (!this->project || !this->map)
+        return nullptr;
+
+    Event::Group group = Event::Group::Object;
+    int maxEvents = this->project->getMaxEvents(group);
+    if (this->map->getNumEvents(group) >= maxEvents) {
+        WarningMessage::show(QString("The maximum number of %1 events (%2) has been reached.").arg(Event::groupToString(group)).arg(maxEvents), ui->graphicsView_Map);
+        return nullptr;
+    }
+
+    auto object = static_cast<ObjectEvent *>(Event::create(Event::Type::Object));
+    if (!object)
+        return nullptr;
+
+    object->setMap(this->map);
+    object->setDefaultValues(this->project);
+    object->setGfx(ItemBall::gfx);
+    object->setScript(ItemBall::script);
+    object->setMovement(ItemBall::movement);
+    object->setTrainerType(ItemBall::trainerType);
+    object->setSightRadiusBerryTreeID(item);
+    object->setRadiusX(qMax(1, quantity));
+    object->setRadiusY(0);
+    object->setFlag(flag);
+
+    this->map->commit(new EventCreate(this, this->map, object));
+
+    auto pixmapItem = object->getPixmapItem();
+    if (pixmapItem) {
+        auto halfSize = ui->graphicsView_Map->size() / 2;
+        auto centerPos = ui->graphicsView_Map->mapToScene(halfSize.width(), halfSize.height());
+        pixmapItem->moveTo(Metatile::coordFromPixmapCoord(centerPos));
+    }
+    return object;
+}
+
+Event *Editor::addHiddenItem(const QString &item, int quantity, bool underfoot, const QString &flag) {
+    if (!this->project || !this->map)
+        return nullptr;
+
+    Event::Group group = Event::Group::Bg;
+    int maxEvents = this->project->getMaxEvents(group);
+    if (this->map->getNumEvents(group) >= maxEvents) {
+        WarningMessage::show(QString("The maximum number of %1 events (%2) has been reached.").arg(Event::groupToString(group)).arg(maxEvents), ui->graphicsView_Map);
+        return nullptr;
+    }
+
+    auto hiddenItem = static_cast<HiddenItemEvent *>(Event::create(Event::Type::HiddenItem));
+    if (!hiddenItem)
+        return nullptr;
+
+    hiddenItem->setMap(this->map);
+    hiddenItem->setDefaultValues(this->project);
+    hiddenItem->setItem(item);
+    hiddenItem->setFlag(flag);
+    if (projectConfig.hiddenItemQuantityEnabled)
+        hiddenItem->setQuantity(qMax(1, quantity));
+    if (projectConfig.hiddenItemRequiresItemfinderEnabled)
+        hiddenItem->setUnderfoot(underfoot);
+
+    this->map->commit(new EventCreate(this, this->map, hiddenItem));
+
+    auto pixmapItem = hiddenItem->getPixmapItem();
+    if (pixmapItem) {
+        auto halfSize = ui->graphicsView_Map->size() / 2;
+        auto centerPos = ui->graphicsView_Map->mapToScene(halfSize.width(), halfSize.height());
+        pixmapItem->moveTo(Metatile::coordFromPixmapCoord(centerPos));
+    }
+    return hiddenItem;
+}
+
 void Editor::deleteSelectedEvents() {
     if (this->selectedEvents.isEmpty() || !this->map || this->editMode != EditMode::Events)
         return;
@@ -2289,6 +2364,26 @@ void Editor::deleteSelectedEvents() {
     }
     if (eventsToDelete.isEmpty())
         return;
+
+    // Flags that Porymap created for deleted item balls are returned to the free pool when the map is saved
+    // (unless they're still in use by then, e.g. because the deletion was undone).
+    for (auto event : eventsToDelete) {
+        if (event->getEventType() == Event::Type::HiddenItem) {
+            const QString flag = static_cast<HiddenItemEvent *>(event)->getFlag();
+            if (this->project->isPorymapItemFlag(flag)) {
+                this->project->queueItemFlagRelease(flag);
+                logInfo(QString("Hidden item flag '%1' will be freed when the map is saved.").arg(flag));
+            }
+            continue;
+        }
+        if (event->getEventType() != Event::Type::Object)
+            continue;
+        auto object = static_cast<ObjectEvent *>(event);
+        if (object->getGfx() == ItemBall::gfx && this->project->isPorymapItemFlag(object->getFlag())) {
+            this->project->queueItemFlagRelease(object->getFlag());
+            logInfo(QString("Item ball flag '%1' will be freed when the map is saved.").arg(object->getFlag()));
+        }
+    }
 
     // Get the index for the event that should be selected after this event has been deleted.
     // Select event at next smallest index when deleting a single event.

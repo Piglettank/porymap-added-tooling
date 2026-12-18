@@ -17,6 +17,8 @@
 #include <QVariant>
 #include <QFileSystemWatcher>
 
+class TrainerDatabase;
+
 class Project : public QObject
 {
     Q_OBJECT
@@ -142,6 +144,26 @@ public:
     Tileset *createNewTileset(QString name, bool secondary, bool checkerboardFill);
     bool isIdentifierUnique(const QString &identifier) const;
     bool isValidNewIdentifier(const QString &identifier) const;
+
+    // Item ball preset flags (see src/core/itemballflags.cpp)
+    struct ItemFlagSlots {
+        QStringList free;       // FLAG_UNUSED_0x... defines that can safely be renamed for a new item ball
+        QStringList freeHidden; // The ones of those at or above FLAG_HIDDEN_ITEMS_START (usable for hidden items)
+        QStringList claimed;    // Flags previously created by Porymap for item balls and hidden items
+        int hiddenItemsStart = 0x1F4;
+        QString error;
+    };
+    ItemFlagSlots scanItemFlagSlots();
+    bool isPorymapItemFlag(const QString &flag);
+    bool hasItemBallScript() const;
+
+    // Trainer editor data, loaded on first use. Returns nullptr if the project has no trainers.party.
+    TrainerDatabase *getTrainerDatabase();
+    QString getNewItemFlagName(const Map *map, const QString &item, bool hiddenItem = false) const;
+    bool isValidNewFlagName(const QString &name, QString *error = nullptr) const;
+    bool claimItemFlag(const QString &newName, QString *error = nullptr, bool hiddenItem = false);
+    void queueItemFlagRelease(const QString &flag);
+    void releaseUnusedItemFlags();
     QString toUniqueIdentifier(const QString &identifier) const;
     QString getProjectTitle() const;
     QString getNewHealLocationName(const Map* map) const;
@@ -179,6 +201,8 @@ public:
     bool saveLayout(Layout *layout);
     bool saveMap(Map *map, bool skipLayout = false);
     bool saveTextFile(const QString &path, const QString &text);
+    // Saves a file without Porymap treating the change as an outside edit.
+    bool saveProjectFile(const QString &path, const QString &text);
     bool saveRegionMapSections();
     bool saveTilesets(Tileset*, Tileset*);
     bool saveTilesetMetatileLabels(Tileset*, Tileset*);
@@ -344,6 +368,14 @@ private:
     void setNewLayoutBlockdata(Layout *layout);
     void setNewLayoutBorder(Layout *layout);
 
+    QSet<QString> pendingItemFlagReleases;
+    TrainerDatabase *trainerDatabase = nullptr;
+    bool trainerDatabaseFailed = false;
+    QSet<QString> referencedUnusedFlagsCache;
+    bool referencedUnusedFlagsCached = false;
+    QString flagsFilepath() const;
+    QSet<QString> findReferencedNames(const QSet<QString> &names, const QString &excludeFilepath) const;
+
     void ignoreWatchedFileTemporarily(const QString &filepath);
     void ignoreWatchedFilesTemporarily(const QStringList &filepaths);
     void recordFileChange(const QString &filepath);
@@ -385,6 +417,7 @@ signals:
     void mapSectionDisplayNameChanged(const QString &idName, const QString &displayName);
     void mapSectionIdNamesChanged(const QStringList &idNames);
     void eventScriptLabelsRead();
+    void itemFlagsChanged();
 };
 
 #endif // PROJECT_H

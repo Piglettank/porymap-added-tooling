@@ -65,6 +65,8 @@ SOURCES += src/core/advancemapparser.cpp \
     src/core/validator.cpp \
     src/core/regionmap.cpp \
     src/core/wildmoninfo.cpp \
+    src/core/itemballflags.cpp \
+    src/core/trainerdata.cpp \
     src/core/editcommands.cpp \
     src/lib/fex/lexer.cpp \
     src/lib/fex/parser.cpp \
@@ -117,6 +119,10 @@ SOURCES += src/core/advancemapparser.cpp \
     src/ui/movementpermissionsselector.cpp \
     src/ui/newdefinedialog.cpp \
     src/ui/neweventtoolbutton.cpp \
+    src/ui/itemballdialog.cpp \
+    src/ui/trainereditor.cpp \
+    src/ui/trainermonwidget.cpp \
+    src/ui/trainerpicpicker.cpp \
     src/ui/newlayoutdialog.cpp \
     src/ui/newlayoutform.cpp \
     src/ui/newlocationdialog.cpp \
@@ -235,6 +241,12 @@ HEADERS  += include/core/advancemapparser.h \
     include/ui/movementpermissionsselector.h \
     include/ui/newdefinedialog.h \
     include/ui/neweventtoolbutton.h \
+    include/ui/itemballdialog.h \
+    include/ui/trainereditor.h \
+    include/ui/trainermonwidget.h \
+    include/ui/trainerpicpicker.h \
+    include/core/trainerdata.h \
+    include/core/itemball.h \
     include/ui/newlayoutdialog.h \
     include/ui/newlayoutform.h \
     include/ui/newlocationdialog.h \

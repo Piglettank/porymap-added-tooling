@@ -12,6 +12,13 @@ NewEventToolButton::NewEventToolButton(QWidget *parent) :
     this->menu = new QMenu(this);
     for (const auto &type : Event::types()) {
         addEventType(type);
+        if (type == Event::Type::Object) {
+            // Preset: an object event set up as an item ball (see ItemBallDialog).
+            this->itemBallAction = new QAction(QStringLiteral("New Item Ball"), this);
+            this->itemBallAction->setIcon(QIcon(QStringLiteral(":/icons/add.ico")));
+            connect(this->itemBallAction, &QAction::triggered, this, &NewEventToolButton::newItemBallRequested);
+            this->menu->addAction(this->itemBallAction);
+        }
     }
     setMenu(this->menu);
     setDefaultAction(this->menu->actions().constFirst());
@@ -25,6 +32,11 @@ void NewEventToolButton::addEventType(Event::Type type) {
     action->setIcon(QIcon(QStringLiteral(":/icons/add.ico")));
     connect(action, &QAction::triggered, [this, type] {
         this->selectedEventType = type;
+        // Hidden items get a dialog that also creates their flag (see ItemBallDialog).
+        if (type == Event::Type::HiddenItem) {
+            emit newHiddenItemRequested();
+            return;
+        }
         emit newEventAdded(this->selectedEventType);
     });
 
