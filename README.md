@@ -6,6 +6,10 @@ Everything Porymap can do still works the same way. For Porymap itself, see the 
 
 ## Added features
 
+- [Item balls with automatic flags](#item-balls-with-automatic-flags)
+- [Hidden items with automatic flags](#hidden-items-with-automatic-flags)
+- [Trainer editor](#trainer-editor)
+
 ### Item balls with automatic flags
 
 **New Object → New Item Ball** asks for the item, the quantity and a flag name, then places a ready-made item ball.
@@ -25,18 +29,18 @@ Everything Porymap can do still works the same way. For Porymap itself, see the 
 
 ![Adding a hidden item](readme-media/hidden-item.gif)
 
-### Trainer checkbox on objects
+### Trainer editor
 
-The raw *Trainer Type* field is replaced by a **Trainer** checkbox.
+The raw *Trainer Type* field on objects is replaced by a **Trainer** checkbox.
 
 - **Ticked:** the object panel shows the trainer type (starting at Normal), the sight radius, which trainer the object battles, and **Open Trainer Editor…**.
 - **Unticked:** the object is saved as `TRAINER_TYPE_NONE`.
 
+You can also open the editor from **Tools → Trainer Editor…**, without an object. It works on both existing trainers and new ones.
+
 ![Opening the trainer editor from an object](readme-media/opening-trainer-editor.gif)
 
-### Trainer editor
-
-You can open the editor from a trainer object, or from **Tools → Trainer Editor…**. It works on both existing trainers and new ones.
+In the editor:
 
 - **Look:** choose from a grid of every trainer picture.
   - **Sets automatically:** the class/title, gender, encounter music and the object's overworld sprite.
